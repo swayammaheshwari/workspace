@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8080;
 const curlScript = path.join(__dirname, "curl.sh");
 
 const server = http.createServer((req, res) => {
