@@ -129,11 +129,6 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
-#custom gitignore
-package-lock.json
-
-# dependencies
-
 # next.js
 /.next/
 /out/
@@ -151,3 +146,6 @@ package-lock.json
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.wrangler
+.venv
