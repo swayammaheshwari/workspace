@@ -149,3 +149,5 @@ next-env.d.ts
 
 .wrangler
 .venv
+
+.curls

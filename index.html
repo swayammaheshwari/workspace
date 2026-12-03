@@ -1,14 +1,108 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Welcome</title>
+  <title>Curl Dashboard</title>
+  <style>
+    :root { --bg:#f6f7f9; --card:#fff; --text:#1c2024; --muted:#6b7280; --line:#e3e6ea; --accent:#2563eb; --ok:#15803d; --bad:#b91c1c; --code:#f1f3f5; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#0f1115; --card:#181b21; --text:#e6e8eb; --muted:#9aa3af; --line:#2a2f37; --accent:#60a5fa; --ok:#4ade80; --bad:#f87171; --code:#12151a; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; }
+    header h1 { font-size:18px; margin:0; }
+    header span { color:var(--muted); }
+    main { max-width:960px; margin:0 auto; padding:16px; display:grid; gap:16px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+    .top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .name { font-weight:600; }
+    .method { font:600 12px monospace; padding:2px 8px; border-radius:6px; background:var(--code); border:1px solid var(--line); }
+    .url { color:var(--muted); font-family:monospace; font-size:12px; word-break:break-all; flex:1 1 300px; }
+    button { background:var(--accent); color:#fff; border:0; padding:7px 16px; border-radius:7px; font-weight:600; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:wait; }
+    details { margin-top:12px; }
+    summary { cursor:pointer; color:var(--muted); }
+    .hdr { display:grid; grid-template-columns:200px 1fr; gap:8px; align-items:center; margin-top:8px; }
+    .hdr label { font:12px monospace; color:var(--muted); word-break:break-all; }
+    input, textarea { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--text); font:12px monospace; }
+    textarea { min-height:90px; margin-top:8px; }
+    .badge { font:11px sans-serif; padding:1px 6px; border-radius:10px; background:var(--code); border:1px solid var(--line); color:var(--muted); margin-left:6px; white-space:nowrap; }
+    .badge.missing { color:var(--bad); border-color:var(--bad); }
+    .badge.ok { color:var(--ok); }
+    .resp { margin-top:12px; }
+    .status { font-weight:600; }
+    .status.ok { color:var(--ok); } .status.bad { color:var(--bad); }
+    pre { background:var(--code); border:1px solid var(--line); border-radius:6px; padding:10px; overflow:auto; max-height:380px; margin:6px 0 0; font-size:12px; white-space:pre-wrap; word-break:break-word; }
+    .empty { text-align:center; color:var(--muted); padding:40px 0; }
+    @media (max-width:600px) { .hdr { grid-template-columns:1fr; } }
+  </style>
 </head>
-
 <body>
-  <h1>Workspace Dashboard</h1>
-</body>
+  <header><h1>Curl Dashboard</h1><span id="count"></span></header>
+  <main id="list"><div class="empty">Loading…</div></main>
 
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const list = document.getElementById('list');
+
+async function load() {
+  const curls = await (await fetch('/api/curls')).json();
+  document.getElementById('count').textContent = curls.length + ' curl' + (curls.length === 1 ? '' : 's') + ' in /curls';
+  if (!curls.length) { list.innerHTML = '<div class="empty">No .sh files in the curls/ folder yet.</div>'; return; }
+  list.innerHTML = '';
+  curls.forEach(c => list.appendChild(card(c)));
+}
+
+function card(c) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  if (c.error) { el.innerHTML = `<div class="name">${esc(c.name)}</div><pre>${esc(c.error)}</pre>`; return el; }
+
+  const headerRows = c.headers.map((h, i) => `
+    <div class="hdr">
+      <label>${esc(h.name)}${h.fromEnv ? `<span class="badge ${h.missing ? 'missing' : 'ok'}">${h.missing ? 'missing in' : 'from'} .env: ${esc(h.fromEnv)}</span>` : ''}</label>
+      <input data-i="${i}" ${h.fromEnv ? 'type="password"' : ''} value="${esc(h.value)}"
+             placeholder="${h.fromEnv ? 'set ' + esc(h.fromEnv) + ' in .env or type here' : ''}">
+    </div>`).join('');
+
+  el.innerHTML = `
+    <div class="top">
+      <span class="name">${esc(c.name)}</span>
+      <span class="method">${esc(c.method)}</span>
+      <span class="url">${esc(c.url)}</span>
+      <button>Run</button>
+    </div>
+    <details ${c.headers.length ? 'open' : ''}>
+      <summary>Headers (${c.headers.length})</summary>${headerRows || '<div class="url">none</div>'}
+    </details>
+    ${c.body != null ? `<details><summary>Body</summary><textarea class="body">${esc(c.body)}</textarea></details>` : ''}
+    <div class="resp"></div>`;
+
+  const btn = el.querySelector('button');
+  const out = el.querySelector('.resp');
+  btn.onclick = async () => {
+    btn.disabled = true; out.innerHTML = '<span class="url">Running…</span>';
+    const headers = c.headers.map((h, i) => ({ name: h.name, value: el.querySelector(`input[data-i="${i}"]`).value }));
+    const bodyEl = el.querySelector('.body');
+    try {
+      const r = await (await fetch('/api/run', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file: c.file, headers, body: bodyEl ? bodyEl.value : undefined }),
+      })).json();
+      let body = r.body;
+      try { body = JSON.stringify(JSON.parse(body), null, 2); } catch {}
+      out.innerHTML = `<span class="status ${r.ok ? 'ok' : 'bad'}">${r.status} ${esc(r.statusText)}</span> <span class="url">${r.ms} ms</span><pre>${esc(body)}</pre>`;
+    } catch (e) {
+      out.innerHTML = `<pre>${esc(e.message)}</pre>`;
+    }
+    btn.disabled = false;
+  };
+  return el;
+}
+
+load();
+</script>
+</body>
 </html>
