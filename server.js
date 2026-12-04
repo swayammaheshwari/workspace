@@ -106,6 +106,34 @@ function listCurls() {
   });
 }
 
+// ---------- add / delete ----------
+function safeName(name) {
+  return String(name || '').trim().replace(/\.sh$/i, '').replace(/[^A-Za-z0-9._ -]+/g, '-').replace(/^[.\s-]+/, '').slice(0, 80).trim();
+}
+
+function addCurl({ name, curl }) {
+  const base = safeName(name);
+  if (!base) return [400, { error: 'A name is required.' }];
+  const text = String(curl || '').trim();
+  if (!text) return [400, { error: 'Paste a curl command.' }];
+  if (!parseCurl(text).url) return [400, { error: 'Could not find a URL in that curl command.' }];
+  fs.mkdirSync(CURLS_DIR, { recursive: true });
+  const file = base + '.sh';
+  const full = path.join(CURLS_DIR, file);
+  if (fs.existsSync(full)) return [409, { error: `"${base}" already exists. Pick another name or delete it first.` }];
+  fs.writeFileSync(full, text + '\n');
+  return [200, { ok: true, file }];
+}
+
+function deleteCurl(file) {
+  const safe = path.basename(file || '');
+  if (!safe.endsWith('.sh')) return [400, { error: 'Invalid file.' }];
+  const full = path.join(CURLS_DIR, safe);
+  if (!fs.existsSync(full)) return [404, { error: 'Not found.' }];
+  fs.unlinkSync(full);
+  return [200, { ok: true }];
+}
+
 // ---------- run ----------
 async function run({ file, headers = [], body, url }) {
   const safe = path.basename(file || '');
@@ -161,6 +189,14 @@ http.createServer(async (req, res) => {
       return send(res, 200, fs.readFileSync(path.join(ROOT, 'index.html')), 'text/html; charset=utf-8');
     }
     if (req.method === 'GET' && pathname === '/api/curls') return send(res, 200, listCurls());
+    if (req.method === 'POST' && pathname === '/api/curls') {
+      const [code, data] = addCurl(JSON.parse((await readBody(req)) || '{}'));
+      return send(res, code, data);
+    }
+    if (req.method === 'DELETE' && pathname === '/api/curls') {
+      const [code, data] = deleteCurl(new URL(req.url, 'http://x').searchParams.get('file'));
+      return send(res, code, data);
+    }
     if (req.method === 'POST' && pathname === '/api/run') {
       return send(res, 200, await run(JSON.parse((await readBody(req)) || '{}')));
     }

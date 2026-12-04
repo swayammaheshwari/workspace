@@ -36,12 +36,27 @@
     .status.ok { color:var(--ok); } .status.bad { color:var(--bad); }
     pre { background:var(--code); border:1px solid var(--line); border-radius:6px; padding:10px; overflow:auto; max-height:380px; margin:6px 0 0; font-size:12px; white-space:pre-wrap; word-break:break-word; }
     .empty { text-align:center; color:var(--muted); padding:40px 0; }
+    button.danger { background:transparent; color:var(--bad); border:1px solid var(--bad); }
+    button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+    header .spacer { flex:1; }
+    .import label { display:block; margin:10px 0 4px; font-weight:600; }
+    .import .actions { display:flex; gap:8px; align-items:center; margin-top:12px; }
+    .import .err { color:var(--bad); }
     @media (max-width:600px) { .hdr { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
-  <header><h1>Curl Dashboard</h1><span id="count"></span></header>
-  <main id="list"><div class="empty">Loading…</div></main>
+  <header><h1>Curl Dashboard</h1><span id="count"></span><span class="spacer"></span><button id="importBtn" class="secondary">+ Import curl</button></header>
+  <main>
+    <div id="importCard" class="card import" hidden>
+      <label for="impName">Name</label>
+      <input id="impName" placeholder="e.g. walk-in">
+      <label for="impCurl">Curl command</label>
+      <textarea id="impCurl" placeholder="curl 'https://api.example.com' -H 'Authorization: Bearer ...'"></textarea>
+      <div class="actions"><button id="impSave">Save to .curls</button><button id="impCancel" class="secondary">Cancel</button><span class="err" id="impErr"></span></div>
+    </div>
+    <div id="list" style="display:grid;gap:16px"><div class="empty">Loading…</div></div>
+  </main>
 
 <script>
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -49,8 +64,8 @@ const list = document.getElementById('list');
 
 async function load() {
   const curls = await (await fetch('/api/curls')).json();
-  document.getElementById('count').textContent = curls.length + ' curl' + (curls.length === 1 ? '' : 's') + ' in /curls';
-  if (!curls.length) { list.innerHTML = '<div class="empty">No .sh files in the curls/ folder yet.</div>'; return; }
+  document.getElementById('count').textContent = curls.length + ' curl' + (curls.length === 1 ? '' : 's') + ' in .curls';
+  if (!curls.length) { list.innerHTML = '<div class="empty">No curls yet. Click “+ Import curl” to add one.</div>'; return; }
   list.innerHTML = '';
   curls.forEach(c => list.appendChild(card(c)));
 }
@@ -72,7 +87,8 @@ function card(c) {
       <span class="name">${esc(c.name)}</span>
       <span class="method">${esc(c.method)}</span>
       <span class="url">${esc(c.url)}</span>
-      <button>Run</button>
+      <button class="run">Run</button>
+      <button class="danger del">Delete</button>
     </div>
     <details ${c.headers.length ? 'open' : ''}>
       <summary>Headers (${c.headers.length})</summary>${headerRows || '<div class="url">none</div>'}
@@ -80,7 +96,12 @@ function card(c) {
     ${c.body != null ? `<details><summary>Body</summary><textarea class="body">${esc(c.body)}</textarea></details>` : ''}
     <div class="resp"></div>`;
 
-  const btn = el.querySelector('button');
+  const btn = el.querySelector('.run');
+  el.querySelector('.del').onclick = async () => {
+    if (!confirm(`Delete "${c.name}" from .curls? This can't be undone.`)) return;
+    const r = await fetch('/api/curls?file=' + encodeURIComponent(c.file), { method: 'DELETE' });
+    if (r.ok) load(); else alert((await r.json()).error || 'Delete failed');
+  };
   const out = el.querySelector('.resp');
   btn.onclick = async () => {
     btn.disabled = true; out.innerHTML = '<span class="url">Running…</span>';
@@ -101,6 +122,21 @@ function card(c) {
   };
   return el;
 }
+
+const impCard = document.getElementById('importCard'), impErr = document.getElementById('impErr');
+document.getElementById('importBtn').onclick = () => { impCard.hidden = !impCard.hidden; if (!impCard.hidden) document.getElementById('impName').focus(); };
+document.getElementById('impCancel').onclick = () => { impCard.hidden = true; impErr.textContent = ''; };
+document.getElementById('impSave').onclick = async () => {
+  impErr.textContent = '';
+  const r = await fetch('/api/curls', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: document.getElementById('impName').value, curl: document.getElementById('impCurl').value }),
+  });
+  const d = await r.json();
+  if (!r.ok) { impErr.textContent = d.error || 'Save failed'; return; }
+  document.getElementById('impName').value = ''; document.getElementById('impCurl').value = '';
+  impCard.hidden = true; load();
+};
 
 load();
 </script>
