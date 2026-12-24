@@ -1,4 +1,7 @@
 const http = require('http');
+const crypto = require('crypto');
+const readline = require('readline');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -160,6 +163,45 @@ function deleteCurl(file) {
   return [200, { ok: true }];
 }
 
+// ---------- edit .env ----------
+const HIDDEN_ENV = ['DASHBOARD_PASSWORD', 'NGROK_DOMAIN']; // never listed or changed from the dashboard
+
+// Everything in .env, plus names a curl uses that .env doesn't have yet. Values are never sent.
+function listEnv() {
+  const env = loadEnv(), usedBy = {};
+  for (const c of listCurls()) for (const h of c.headers || []) {
+    if (h.fromEnv) (usedBy[h.fromEnv] ||= new Set()).add(c.name);
+  }
+  return [...new Set([...Object.keys(env), ...Object.keys(usedBy)])]
+    .filter(name => !HIDDEN_ENV.includes(name))
+    .map(name => ({ name, set: !!env[name], usedBy: [...(usedBy[name] || [])] }));
+}
+
+function setEnv({ name, value }) {
+  if (!listEnv().some(e => e.name === name)) return [400, { error: 'That value cannot be changed here.' }];
+  const v = String(value ?? '').trim();
+  if (!v) return [400, { error: 'Enter a new value.' }];
+  if (/[\r\n\0]/.test(v)) return [400, { error: 'The value must be a single line.' }];
+  const q = /^[\w.\-+\/=:@%,~]+$/.test(v) ? '' : v.includes("'") ? '"' : "'";
+  const full = path.join(ROOT, '.env');
+  let text = '';
+  try { text = fs.readFileSync(full, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(/\r?\n/);
+  // change only this line; the last one wins, as in loadEnv
+  const at = lines.findLastIndex(l => new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=`).test(l));
+  if (at >= 0) lines[at] = lines[at].slice(0, lines[at].indexOf('=') + 1) + q + v + q;
+  else {
+    if (lines.at(-1) === '') lines.pop();
+    lines.push(`${name}=${q}${v}${q}`, '');
+  }
+  // write a new file and swap it in, so a crash can't leave .env half written
+  const tmp = full + '.tmp';
+  fs.writeFileSync(tmp, lines.join(eol), { mode: 0o600 });
+  fs.renameSync(tmp, full);
+  return [200, { ok: true }];
+}
+
 // ---------- run ----------
 async function run({ file, headers = [], body, url }) {
   const safe = path.basename(file || '');
@@ -193,6 +235,85 @@ async function run({ file, headers = [], body, url }) {
   }
 }
 
+// ---------- login ----------
+const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_FAILS = 10, FAIL_WINDOW_MS = 15 * 60 * 1000;
+const sessions = new Map(); // session id -> { expires, pw }; kept in memory, so a restart logs everyone out
+let fails = [];
+
+const sha = s => crypto.createHash('sha256').update(String(s)).digest();
+// null when no password is set: nobody can log in then
+function passwordHash() {
+  const pw = loadEnv().DASHBOARD_PASSWORD;
+  return pw ? sha(pw) : null;
+}
+
+function sessionId(req) {
+  const m = (req.headers.cookie || '').match(/(?:^|;\s*)curl_dash=([a-f0-9]{64})(?:;|$)/);
+  return m ? m[1] : null;
+}
+
+function loggedIn(req) {
+  const id = sessionId(req), s = id && sessions.get(id), pw = passwordHash();
+  if (!s) return false;
+  // changing the password in .env ends existing sessions
+  if (!pw || s.expires < Date.now() || !crypto.timingSafeEqual(s.pw, pw)) { sessions.delete(id); return false; }
+  return true;
+}
+
+function cookie(req, id, maxAge) {
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  return `curl_dash=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
+function login(req, res, password) {
+  const now = Date.now(), pw = passwordHash();
+  // counted across all visitors, because a visitor's address can be faked
+  fails = fails.filter(t => now - t < FAIL_WINDOW_MS);
+  if (fails.length >= MAX_FAILS) return send(res, 429, { error: 'Too many wrong passwords. Try again in 15 minutes.' });
+  if (!pw || !crypto.timingSafeEqual(sha(password ?? ''), pw)) {
+    fails.push(now);
+    return send(res, 401, { error: 'Wrong password.' });
+  }
+  fails = [];
+  for (const [id, s] of sessions) if (s.expires < now) sessions.delete(id);
+  const id = crypto.randomBytes(32).toString('hex');
+  sessions.set(id, { expires: now + SESSION_MS, pw });
+  res.setHeader('Set-Cookie', cookie(req, id, SESSION_MS / 1000));
+  send(res, 200, { ok: true });
+}
+
+// ---------- ngrok ----------
+function startNgrok() {
+  const domain = (loadEnv().NGROK_DOMAIN || '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  // inspect=false: ngrok's local inspector would otherwise keep passwords and tokens
+  const args = ['http', `127.0.0.1:${PORT}`, '--log=stdout', '--log-format=json', '--inspect=false'];
+  if (domain) args.push(`--url=https://${domain}`);
+  const child = spawn('ngrok', args, { stdio: ['ignore', 'pipe', 'ignore'] });
+  let lastError = '';
+  readline.createInterface({ input: child.stdout }).on('line', line => {
+    let l; try { l = JSON.parse(line); } catch { return; }
+    if (l.msg === 'started tunnel' && l.url) console.log(`Public URL:     ${l.url}`);
+    else if (['eror', 'crit'].includes(l.lvl) && l.err && l.err !== '<nil>' && l.err !== lastError) {
+      lastError = l.err; // ngrok logs the same error several times
+      console.error(`ngrok: ${l.err.trim()}`);
+    }
+  });
+  child.on('error', e => console.error(e.code === 'ENOENT' ? 'ngrok is not installed, so there is no public URL.' : `ngrok: ${e.message}`));
+  child.on('exit', code => console.error(`ngrok stopped (code ${code}). The dashboard still works on this computer.`));
+  process.on('exit', () => child.kill());
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(0));
+}
+
+// ---------- keep awake (macOS) ----------
+function keepAwake() {
+  if (process.platform !== 'darwin') return;
+  // -i/-m/-s: no idle, disk or (on power) system sleep; the screen may still turn off. -w: ends when this server ends
+  const child = spawn('caffeinate', ['-ims', '-w', String(process.pid)], { stdio: 'ignore' });
+  child.on('spawn', () => console.log('Keeping this Mac awake while the server runs.'));
+  child.on('error', e => console.error(`Could not keep this Mac awake: ${e.message}`));
+}
+
 // ---------- http ----------
 function send(res, code, data, type = 'application/json') {
   res.writeHead(code, { 'Content-Type': type });
@@ -208,9 +329,27 @@ function readBody(req) {
   });
 }
 
+if (!passwordHash()) {
+  console.error('Set DASHBOARD_PASSWORD in .env first. The dashboard will not start without a password.');
+  process.exit(1);
+}
+
 http.createServer(async (req, res) => {
   try {
     const pathname = new URL(req.url, 'http://x').pathname;
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'POST' && pathname === '/api/login') {
+      return login(req, res, JSON.parse((await readBody(req)) || '{}').password);
+    }
+    if (!loggedIn(req)) {
+      if (pathname.startsWith('/api/')) return send(res, 401, { error: 'Log in first.' });
+      return send(res, 200, fs.readFileSync(path.join(ROOT, 'login.html')), 'text/html; charset=utf-8');
+    }
+    if (req.method === 'POST' && pathname === '/api/logout') {
+      sessions.delete(sessionId(req));
+      res.setHeader('Set-Cookie', cookie(req, '', 0));
+      return send(res, 200, { ok: true });
+    }
     if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
       return send(res, 200, fs.readFileSync(path.join(ROOT, 'index.html')), 'text/html; charset=utf-8');
     }
@@ -223,6 +362,11 @@ http.createServer(async (req, res) => {
       const [code, data] = deleteCurl(new URL(req.url, 'http://x').searchParams.get('file'));
       return send(res, code, data);
     }
+    if (req.method === 'GET' && pathname === '/api/env') return send(res, 200, listEnv());
+    if (req.method === 'PUT' && pathname === '/api/env') {
+      const [code, data] = setEnv(JSON.parse((await readBody(req)) || '{}'));
+      return send(res, code, data);
+    }
     if (req.method === 'POST' && pathname === '/api/run') {
       return send(res, 200, await run(JSON.parse((await readBody(req)) || '{}')));
     }
@@ -230,4 +374,8 @@ http.createServer(async (req, res) => {
   } catch (e) {
     send(res, 500, { error: e.message });
   }
-}).listen(PORT, () => console.log(`Curl dashboard: http://localhost:${PORT}`));
+}).listen(PORT, '127.0.0.1', () => {
+  console.log(`Curl dashboard: http://localhost:${PORT}`);
+  keepAwake();
+  startNgrok();
+});
