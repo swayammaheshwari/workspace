@@ -38,7 +38,8 @@
     .empty { text-align:center; color:var(--muted); padding:40px 0; }
     button.danger { background:transparent; color:var(--bad); border:1px solid var(--bad); }
     button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
-    header .spacer { flex:1; }
+    .spacer { flex:1; }
+    .section { margin-top:12px; font-weight:600; }
     .import label { display:block; margin:10px 0 4px; font-weight:600; }
     .import .actions { display:flex; gap:8px; align-items:center; margin-top:12px; }
     .import .err { color:var(--bad); }
@@ -86,14 +87,16 @@ function card(c) {
     <div class="top">
       <span class="name">${esc(c.name)}</span>
       <span class="method">${esc(c.method)}</span>
-      <span class="url">${esc(c.url)}</span>
+      <span class="spacer"></span>
       <button class="run">Run</button>
       <button class="danger del">Delete</button>
     </div>
-    <details ${c.headers.length ? 'open' : ''}>
-      <summary>Headers (${c.headers.length})</summary>${headerRows || '<div class="url">none</div>'}
+    <details>
+      <summary>Details</summary>
+      <div class="section">URL</div><div class="url">${esc(c.url)}</div>
+      <div class="section">Headers (${c.headers.length})</div>${headerRows || '<div class="url">none</div>'}
+      ${c.body != null ? `<div class="section">Body</div><textarea class="body">${esc(c.body)}</textarea>` : ''}
     </details>
-    ${c.body != null ? `<details><summary>Body</summary><textarea class="body">${esc(c.body)}</textarea></details>` : ''}
     <div class="resp"></div>`;
 
   const btn = el.querySelector('.run');

@@ -24,6 +24,31 @@ function loadEnv() {
 }
 
 // ---------- curl parsing ----------
+// Chrome's "Copy as cURL (cmd)" on Windows escapes with ^ instead of \
+function isCmdCurl(src) {
+  return /^\s*curl(?:\.exe)?\s/im.test(src)
+    && (/^\s*curl(?:\.exe)?\s+\^"/im.test(src) || /\s--?[A-Za-z][\w-]*\s+\^"/.test(src) || /["\w]\s*\^\r?\n\s*-/.test(src));
+}
+
+// Undo cmd.exe escaping: ^x is a literal x, ^ + newline continues the line, and ^ is literal inside plain "..."
+// (unless ^" is used too: then any plain quote is a hand edit, so ^ is an escape everywhere)
+function uncaret(src) {
+  src = src.replace(/\r\n/g, '\n');
+  const plainQuotes = !src.includes('^"');
+  let out = '', quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === '^' && !quoted) {
+      if (src[i + 1] === '\n') i++;
+      if (i + 1 < src.length) out += src[++i];
+    } else {
+      if (c === '"' && plainQuotes) quoted = !quoted;
+      out += c;
+    }
+  }
+  return out;
+}
+
 function tokenize(src) {
   src = src.replace(/\\\r?\n/g, ' ');
   const tokens = [];
@@ -46,9 +71,10 @@ function tokenize(src) {
 }
 
 function parseCurl(src) {
-  const t = tokenize(src.split(/\r?\n/).filter(l => !l.trim().startsWith('#')).join('\n'));
+  src = src.split(/\r?\n/).filter(l => !l.trim().startsWith('#')).join('\n');
+  const t = tokenize(isCmdCurl(src) ? uncaret(src) : src);
   const r = { method: null, url: '', headers: [], body: null };
-  let i = t[0] === 'curl' ? 1 : 0;
+  let i = /^curl(\.exe)?$/i.test(t[0] || '') ? 1 : 0;
   for (; i < t.length; i++) {
     const a = t[i];
     if (a === '--url') r.url = t[++i];
