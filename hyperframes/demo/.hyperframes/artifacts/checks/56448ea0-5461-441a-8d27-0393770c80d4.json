@@ -1,0 +1,361 @@
+{
+  "ok": true,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 4,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"hook\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#hook",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\swaya\\Documents\\Development\\workspace\\hyperframes\\demo\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"hook\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"buildup\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#buildup",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\swaya\\Documents\\Development\\workspace\\hyperframes\\demo\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"buildup\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"reveal-hold\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#reveal-hold",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\swaya\\Documents\\Development\\workspace\\hyperframes\\demo\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"reveal-hold\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"source\"> is a timeline element that contains nested <div id=\"source-inner\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#source",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\swaya\\Documents\\Development\\workspace\\hyperframes\\demo\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"source\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      }
+    ],
+    "filesScanned": 1
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 1,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"narration\" is 23.91s but its slot (data-duration) is 25.02s — the slot is shortened to the media length when rendered. Set data-duration to ~23.91s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "25.02",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-fps": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      }
+    ]
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 2,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "content_overlap",
+        "severity": "warning",
+        "time": 18.07,
+        "selector": "span.cu-value",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 484.56,
+          "top": 440.54,
+          "right": 831.31,
+          "bottom": 632.54,
+          "width": 346.75,
+          "height": 192
+        },
+        "containerSelector": "#reveal-hold-inner",
+        "text": "100",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/components/count-up.html",
+        "bbox": {
+          "x": 484.56,
+          "y": 440.54,
+          "width": 346.75,
+          "height": 192
+        },
+        "firstSeen": 18.031,
+        "lastSeen": 18.451,
+        "occurrences": 5,
+        "heldMs": 420.0000000000017,
+        "times": [
+          18.031,
+          18.07,
+          18.171,
+          18.311,
+          18.451
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "warning",
+        "time": 18.07,
+        "selector": "span.cu-affix.cu-suffix",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 846.09,
+          "top": 504.54,
+          "right": 1435.41,
+          "bottom": 631.54,
+          "width": 589.32,
+          "height": 127
+        },
+        "containerSelector": "span.suffix",
+        "text": "+ reservoirs",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/components/count-up.html",
+        "bbox": {
+          "x": 846.09,
+          "y": 504.54,
+          "width": 589.32,
+          "height": 127
+        },
+        "firstSeen": 18.031,
+        "lastSeen": 18.451,
+        "occurrences": 5,
+        "heldMs": 420.0000000000017,
+        "times": [
+          18.031,
+          18.07,
+          18.171,
+          18.311,
+          18.451
+        ]
+      }
+    ],
+    "duration": 25.02,
+    "samples": [
+      1.39,
+      4.17,
+      6.95,
+      9.73,
+      12.51,
+      15.29,
+      18.07,
+      20.85,
+      23.63
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 2,
+    "truncated": false
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      1.39,
+      6.95,
+      12.51,
+      18.07,
+      23.63
+    ],
+    "checked": 8,
+    "passed": 8
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 5,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "first_frame_empty",
+        "severity": "warning",
+        "message": "Frame 0 shows only the background, and the first frame is the thumbnail on social players: have the title or key image already on screen at 0 s instead of entering from nothing; see references/review.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 7.22 s (0.50–7.72 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0.498,
+        "seconds": 7.22,
+        "floorSeconds": 3,
+        "until": 7.718
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 7.22 s (8.22–15.44 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 8.216,
+        "seconds": 7.219,
+        "floorSeconds": 3,
+        "until": 15.435
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and \"Source: Archaeological Survey of India\" renders at 24 px for 9.34 s: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "Source: Archaeological Survey of India",
+        "selector": "#source-inner",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 737.44,
+          "y": 986.2,
+          "width": 445.12,
+          "height": 29
+        },
+        "time": 15.684,
+        "times": [
+          15.684
+        ],
+        "fontPx": 24,
+        "floorPx": 28,
+        "seconds": 9.336,
+        "elements": [
+          {
+            "selector": "#source-inner",
+            "text": "Source: Archaeological Survey of India",
+            "fontPx": 24,
+            "time": 15.684,
+            "seconds": 9.336
+          }
+        ]
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 3.47 s (18.55–22.02 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 18.547,
+        "seconds": 3.473,
+        "floorSeconds": 3,
+        "until": 22.02
+      }
+    ],
+    "enabled": true,
+    "step": 0.12400000000000233,
+    "samples": 201
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}
