@@ -149,3 +149,79 @@ next-env.d.ts
 
 .wrangler
 .venv
+
+# AI Media Toolkit - heavy local artifacts, venvs, models & outputs
+environments/*
+!environments/.gitkeep
+
+models/image/*
+!models/image/.gitkeep
+models/video/*
+!models/video/.gitkeep
+models/audio/*
+!models/audio/.gitkeep
+models/speech/*
+!models/speech/.gitkeep
+
+outputs/videos/*
+!outputs/videos/.gitkeep
+outputs/images/*
+!outputs/images/.gitkeep
+outputs/audio/*
+!outputs/audio/.gitkeep
+outputs/subtitles/*
+!outputs/subtitles/.gitkeep
+
+projects/*
+!projects/.gitkeep
+
+# The generic "logs" rule near the top hides the whole folder; re-include it first
+!/logs/
+logs/*
+!logs/.gitkeep
+
+# Pre-existing local build artifacts & downloads
+tools/build/
+tools/downloads/
+tools/ffmpeg/bin/
+tools/ffmpeg/include/
+tools/ffmpeg/lib/
+tools/ffmpeg/share/
+
+# Cloned upstream repositories inside tools/ (keep our local READMEs, cloud notebooks, setup scripts)
+tools/*/repo/
+tools/*/repo.partial/
+tools/**/.hyperframes/
+tools/**/.thumbnails/
+tools/*/renders/
+tools/*/*.dmg
+tools/*/*.zip
+tools/*/*.tar.*
+tools/*/*.whl
+tools/*/*.safetensors
+tools/*/*.ckpt
+tools/*/*.pt
+tools/*/*.pth
+tools/*/*.bin
+tools/*/*.onnx
+tools/*/*.gguf
+tools/threejs/node_modules/
+tools/hyperframes/node_modules/
+tools/hypermotion/release/
+tools/comfyui/models/
+tools/comfyui/output/
+tools/comfyui/input/
+tools/comfyui/temp/
+tools/comfyui/user/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# macOS / misc
+.huggingface/
+*.tmp

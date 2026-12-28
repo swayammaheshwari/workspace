@@ -1,0 +1,12 @@
+# Exact package versions for environments/moviepy (macOS arm64). Used by scripts/install-all.sh.
+# Refresh: uv pip freeze --python environments/moviepy/bin/python
+decorator==5.3.2
+imageio==2.39.0
+imageio-ffmpeg==0.8.2
+moviepy==2.2.1
+numpy==2.5.5
+packaging==26.4
+pillow==11.3.0
+proglog==0.1.12
+python-dotenv==1.2.5
+tqdm==4.70.2

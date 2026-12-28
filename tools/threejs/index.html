@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three.js Starter — AI Media Toolkit</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1117; }
+    #info { position: fixed; top: 12px; left: 16px; color: #c9d1d9; font-family: system-ui, sans-serif; font-size: 13px; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./node_modules/three/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="info">AI Media Toolkit — Three.js Starter Scene</div>
+  <script type="module">
+    import * as THREE from 'three';
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
+    camera.position.z = 3.2;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(devicePixelRatio);
+    document.body.appendChild(renderer.domElement);
+
+    const mesh = new THREE.Mesh(
+      new THREE.TorusKnotGeometry(0.85, 0.28, 128, 24),
+      new THREE.MeshStandardMaterial({ color: 0x58a6ff, metalness: 0.4, roughness: 0.25 })
+    );
+    scene.add(mesh);
+
+    const light = new THREE.DirectionalLight(0xffffff, 2.2);
+    light.position.set(3, 4, 5);
+    scene.add(light, new THREE.AmbientLight(0xffffff, 0.35));
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    const animate = (t) => {
+      mesh.rotation.x = t * 0.0005;
+      mesh.rotation.y = t * 0.0008;
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    };
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
