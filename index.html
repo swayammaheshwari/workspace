@@ -4,11 +4,139 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Welcome</title>
+  <meta name="description" content="Tiny cloud story: short, wordless 3D animations about Berry, a tiny cloud who fell into a circus.">
+  <title>Tiny cloud story</title>
+  <style>
+    :root {
+      --night: #1d1030;
+      --plum: #2c1a45;
+      --canvas: #f3dcb8;
+      --cloud: #f7f3ff;
+      --soft: #c9bbdf;
+      --red: #c8242e;
+      --gold: #f3b843;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--night);
+      color: var(--cloud);
+      font: 1.0625rem/1.6 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+    }
+
+    .wrap { width: min(68rem, 100% - 2.5rem); margin-inline: auto; }
+
+    h1, h2, h3 { line-height: 1.1; text-wrap: balance; margin: 0; }
+    h1 { font-size: clamp(2.75rem, 8vw, 5rem); font-weight: 800; letter-spacing: -0.03em; }
+    h2 { font-size: clamp(1.6rem, 4vw, 2.25rem); font-weight: 800; letter-spacing: -0.015em; }
+    h3 { font-size: 1.2rem; }
+    p { margin: 0; max-width: 60ch; }
+    a { color: var(--gold); text-underline-offset: 0.2em; }
+    a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+    img { display: block; width: 100%; height: auto; }
+    section { padding-block: 4rem; }
+
+    .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 3rem; align-items: center; padding-block: 3rem; }
+    .hero p { margin-top: 1.25rem; color: var(--soft); font-size: 1.2rem; }
+    .hero img { border-radius: 1.5rem; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 62%; }
+
+    /* The tent's scalloped edge divides the night from the ring. */
+    .tent { background: var(--canvas); color: #35203a; position: relative; padding-top: 5.5rem; }
+    .tent::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 2.25rem;
+      background: radial-gradient(circle at 50% 0, var(--red) 1.9rem, transparent 1.95rem) 50% 0 / 4rem 100% repeat-x;
+    }
+
+    .cast { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-top: 2rem; }
+    .cast figure { margin: 0; }
+    .cast img { border-radius: 1.25rem; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 58%; }
+    .cast h3 { margin: 1rem 0 0.35rem; }
+    .cast p { color: #5e4560; }
+
+    .rows { list-style: none; margin: 1.75rem 0 0; padding: 0; }
+    .rows li { display: grid; grid-template-columns: 1fr 1.3fr; gap: 0.25rem 2rem; padding-block: 1.1rem; border-top: 1px solid #ffffff24; }
+    .rows span { color: var(--soft); }
+
+    .tools { background: var(--plum); }
+    .tools > .wrap > p { margin-top: 1.25rem; color: var(--soft); }
+
+    footer { padding-block: 2rem; color: var(--soft); }
+
+    @media (max-width: 46rem) {
+      section { padding-block: 3rem; }
+      .hero, .cast, .rows li { grid-template-columns: 1fr; }
+      .hero { gap: 2rem; }
+      .cast { gap: 2.25rem; }
+    }
+  </style>
 </head>
 
 <body>
-  <h1>Workspace Dashboard</h1>
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Tiny cloud story</h1>
+        <p>Berry, a tiny cloud, fell out of the sky into an unknown circus. We tell her story in short 3D animations with no words, just feelings and weather.</p>
+        <p><a href="https://www.instagram.com/cloudberry_circus">Watch on Instagram</a></p>
+      </div>
+      <img src="episode-3/stills/lineup.jpg" width="1080" height="1920" alt="Berry the cloud, a shy elephant in a tiny red hat, and a small mouse ringmaster standing together in a circus tent">
+    </div>
+
+    <section class="tent">
+      <div class="wrap">
+        <h2>The cast of Episode 3</h2>
+        <div class="cast">
+          <figure>
+            <img src="episode-3/stills/berry.jpg" width="1080" height="1920" loading="lazy" alt="Berry, a round white cloud with violet eyes, a cloudberry hat and a red scarf">
+            <h3>Berry</h3>
+            <p>Rains when she is scared, makes a rainbow when she is happy. Dreams of the tightrope.</p>
+          </figure>
+          <figure>
+            <img src="episode-3/stills/elephant.jpg" width="1080" height="1920" loading="lazy" alt="A big blue-grey elephant with cream tusks, rosy cheeks, worried eyebrows and a tiny red top hat with a gold star">
+            <h3>The elephant</h3>
+            <p>The giant shadow from Episode 1. Very big, very shy, and his hat does not fit.</p>
+          </figure>
+          <figure>
+            <img src="episode-3/stills/mouse.jpg" width="1080" height="1920" loading="lazy" alt="A tiny old mouse with a white curly moustache, top hat and red coat, holding up a gold star next to a large gold whistle">
+            <h3>The ringmaster</h3>
+            <p>A tiny old mouse with a whistle bigger than his head, and a gold star to give away.</p>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>Episodes</h2>
+        <ul class="rows">
+          <li><h3>1. The Giant Shadow</h3><span>Posted 23 December 2026</span></li>
+          <li><h3>2. The Elephant Was Scared Too</h3><span>Scheduled for 24 December 2026, 7:00pm IST</span></li>
+          <li><h3>3. The Ringmaster's Whistle</h3><span>Script drafted. Character stills awaiting approval, animation not started.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="tools">
+      <div class="wrap">
+        <h2>How we make it</h2>
+        <ul class="rows">
+          <li><h3><a href="https://www.blender.org/">Blender 5.3.1</a></h3><span>Models, lights and renders the characters and the circus, all from a Python script.</span></li>
+          <li><h3><a href="https://ffmpeg.org/">FFmpeg 9.1</a></h3><span>Joins the frames, music and sound into the final vertical video.</span></li>
+          <li><h3>Original sound</h3><span>Music and effects will be made in code, with no copyrighted songs.</span></li>
+        </ul>
+        <p>Setup and render steps are in the project's README.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">Created by Swayam Maheshwari</div>
+  </footer>
 </body>
 
 </html>
