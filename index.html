@@ -1,14 +1,69 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Welcome</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local Chat</title>
+  <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-  <h1>Workspace Dashboard</h1>
-</body>
+  <aside id="sidebar">
+    <div class="brand"><span class="logo">◆</span> Local Chat</div>
+    <button id="new" class="wide" type="button">＋ New chat</button>
+    <nav id="chats" aria-label="Chat history"></nav>
+    <button id="openMemory" class="wide quiet" type="button">🧠 Memory <span id="memCount" class="badge">0</span></button>
+    <div id="status" class="status"><span class="dot"></span><span id="statusText">Connecting…</span></div>
+    <button id="tunnel" class="tunnel" type="button" title="Copy the link that connects the GitHub Pages site" hidden></button>
+    <button id="openServer" class="tunnel" type="button" hidden>⚙ Connection</button>
+  </aside>
 
+  <div class="main">
+    <header>
+      <button id="menu" class="icon" type="button" aria-label="Show sidebar">☰</button>
+      <select id="model" title="Model"></select>
+      <span class="spacer"></span>
+      <label class="switch"><input type="checkbox" id="think" checked><i></i> Thinking</label>
+      <label class="switch"><input type="checkbox" id="useMemory" checked><i></i> Memory</label>
+    </header>
+
+    <main id="chat"><div id="list"></div></main>
+
+    <footer>
+      <form id="form">
+        <textarea id="input" rows="1" placeholder="Ask anything…" autofocus></textarea>
+        <button id="send" type="submit" aria-label="Send">↑</button>
+      </form>
+      <div class="hint">Enter to send · Shift+Enter for a new line</div>
+    </footer>
+  </div>
+
+  <dialog id="memory">
+    <div class="dialog-head">
+      <h2>Memory</h2>
+      <button class="icon" id="closeMemory" type="button" aria-label="Close">✕</button>
+    </div>
+    <p class="muted">Facts the assistant keeps between chats. Each one is a Markdown file in the <code>memory</code> folder on your Mac.</p>
+    <div id="memList"></div>
+    <form id="memForm" class="stack">
+      <input id="memName" placeholder="Name (optional), e.g. favourite-language">
+      <textarea id="memContent" rows="2" placeholder="What should it remember?" required></textarea>
+      <button type="submit">Add memory</button>
+    </form>
+  </dialog>
+
+  <dialog id="server">
+    <div class="dialog-head">
+      <h2>Connect to your Mac</h2>
+      <button class="icon" id="closeServer" type="button" aria-label="Close">✕</button>
+    </div>
+    <p class="muted">Run <code>npm start</code> on your Mac, then enter its tunnel URL and the key from <code>.env</code>. Both are kept in this browser only.</p>
+    <form id="serverForm" class="stack">
+      <input id="serverUrl" type="url" placeholder="https://your-tunnel.ngrok-free.app" required>
+      <input id="serverKey" type="password" placeholder="Access key" autocomplete="off" required>
+      <button type="submit">Connect</button>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
 </html>
