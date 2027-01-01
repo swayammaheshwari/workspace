@@ -7,6 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const memory = require('./memory');
 const services = require('./services');
+const { openDb } = require('./db');
 
 const ENV_FILE = path.join(__dirname, '.env');
 if (fs.existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
@@ -30,6 +31,39 @@ function apiKey() {
 const store = memory.fileStore(process.env.MEMORY_DIR || path.join(__dirname, 'memory'));
 const state = { tunnelUrl: null, ollamaStartedByUs: false };
 
+// ---------- login ----------
+const db = openDb(process.env.DB_PATH || path.join(__dirname, 'chat.db'));
+if (process.env.CHAT_USER && process.env.CHAT_PASSWORD) db.ensureUser(process.env.CHAT_USER, process.env.CHAT_PASSWORD);
+if (!db.hasUsers()) {
+  console.error('Set CHAT_USER and CHAT_PASSWORD in .env to create your login.');
+  process.exit(1);
+}
+
+// Five wrong passwords lock sign-in for five minutes.
+let failures = 0;
+let lockedUntil = 0;
+function checkLogin(username, password) {
+  if (Date.now() < lockedUntil) {
+    throw Object.assign(new Error('Too many wrong passwords. Try again in a few minutes.'), { status: 429 });
+  }
+  const user = db.verify(username, password);
+  if (user) failures = 0;
+  else if (++failures >= 5) {
+    failures = 0;
+    lockedUntil = Date.now() + 5 * 60 * 1000;
+  }
+  return user;
+}
+
+// A browser sends its session token. Scripts on this computer may use `curl -u name:password` instead.
+function currentUser(req, local) {
+  if (req.headers['x-session']) return db.userFor(req.headers['x-session']);
+  const [, basic] = String(req.headers.authorization || '').match(/^Basic (.+)$/) || [];
+  if (!local || !basic) return null;
+  const [username, ...rest] = Buffer.from(basic, 'base64').toString().split(':');
+  return checkLogin(username, rest.join(':'));
+}
+
 // ---------- helpers ----------
 const sameSecret = (a, b) => {
   const hash = (s) => crypto.createHash('sha256').update(s).digest();
@@ -50,7 +84,7 @@ async function readJson(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 2_000_000) throw Object.assign(new Error('Request is too large.'), { status: 413 });
+    if (size > 10_000_000) throw Object.assign(new Error('Request is too large.'), { status: 413 });
     chunks.push(chunk);
   }
   try {
@@ -153,7 +187,39 @@ async function chat(req, res) {
 }
 
 // The API. Used by the local page directly and by the GitHub Pages page through the tunnel.
-async function api(req, res, pathname) {
+async function api(req, res, pathname, local = false) {
+  if (pathname === '/api/login' && req.method === 'POST') {
+    const { username, password } = await readJson(req);
+    const user = checkLogin(username, password);
+    if (!user) return sendJson(res, 401, { error: 'Wrong username or password.' });
+    return sendJson(res, 200, { token: db.createSession(user.id), username: user.username });
+  }
+  const user = currentUser(req, local);
+  if (!user) return sendJson(res, 401, { error: 'Please sign in.', code: 'login' });
+
+  if (pathname === '/api/logout' && req.method === 'POST') {
+    db.endSession(req.headers['x-session'] || '');
+    return sendJson(res, 200, { ok: true });
+  }
+  // A one-click link that connects the GitHub Pages site. Only offered locally: it holds the key.
+  if (pathname === '/api/connect' && req.method === 'GET' && local) {
+    if (!state.tunnelUrl) return sendJson(res, 503, { error: 'The tunnel is not up yet.' });
+    return sendJson(res, 200, { link: `${PAGES_URL}#${new URLSearchParams({ server: state.tunnelUrl, key: apiKey() })}` });
+  }
+  if (pathname === '/api/chats' && req.method === 'GET') return sendJson(res, 200, { chats: db.listChats(user.id) });
+  const [, chatId] = pathname.match(/^\/api\/chats\/([\w-]{1,64})$/) || [];
+  if (chatId && req.method === 'GET') {
+    const found = db.getChat(user.id, chatId);
+    return found ? sendJson(res, 200, found) : sendJson(res, 404, { error: 'Chat not found.' });
+  }
+  if (chatId && req.method === 'PUT') {
+    const { title, messages } = await readJson(req);
+    if (!Array.isArray(messages)) return sendJson(res, 400, { error: 'messages are required.' });
+    const saved = db.saveChat(user.id, chatId, title, messages);
+    return saved ? sendJson(res, 200, { ok: true }) : sendJson(res, 403, { error: 'Not your chat.' });
+  }
+  if (chatId && req.method === 'DELETE') return sendJson(res, 200, { removed: db.deleteChat(user.id, chatId) });
+
   if (pathname === '/api/status' && req.method === 'GET') {
     return sendJson(res, 200, { ollama: await services.isUp(OLLAMA_URL), ...state });
   }
@@ -201,32 +267,27 @@ const web = http.createServer(
       res.writeHead(200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-cache' });
       return fs.createReadStream(path.join(__dirname, file)).pipe(res);
     }
-    // A one-click link that connects the GitHub Pages site. Only offered locally: it holds the key.
-    if (pathname === '/api/connect' && req.method === 'GET') {
-      if (!state.tunnelUrl) return sendJson(res, 503, { error: 'The tunnel is not up yet.' });
-      return sendJson(res, 200, { link: `${PAGES_URL}#${new URLSearchParams({ server: state.tunnelUrl, key: apiKey() })}` });
-    }
-    await api(req, res, pathname);
+    await api(req, res, pathname, true);
   })
 );
 
 // ---------- gateway: what the tunnel reaches ----------
-// Chat, model list and memory only, each needing the key. Models cannot be pulled or deleted.
+// The same API, needing the access key as well as a login. Models cannot be pulled or deleted.
 function startGateway() {
   const key = apiKey();
   const gateway = http.createServer(
     handle(async (req, res) => {
       // The Pages site is on another origin, so the browser needs these to allow the calls.
       res.setHeader('access-control-allow-origin', '*');
-      res.setHeader('access-control-allow-headers', 'authorization, content-type, ngrok-skip-browser-warning');
-      res.setHeader('access-control-allow-methods', 'GET, POST, DELETE');
+      res.setHeader('access-control-allow-headers', 'authorization, content-type, x-session, ngrok-skip-browser-warning');
+      res.setHeader('access-control-allow-methods', 'GET, POST, PUT, DELETE');
       res.setHeader('access-control-max-age', '600');
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
         return res.end();
       }
       if (!sameSecret(String(req.headers.authorization || ''), `Bearer ${key}`)) {
-        return sendJson(res, 401, { error: 'Wrong or missing access key.' });
+        return sendJson(res, 401, { error: 'Wrong or missing access key.', code: 'key' });
       }
       await api(req, res, new URL(req.url, 'http://x').pathname);
     })

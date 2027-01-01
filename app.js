@@ -14,15 +14,27 @@ const el = (tag, className, text) => {
 const HOSTED = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 let server = null;
 try { server = JSON.parse(localStorage.getItem('server')); } catch {}
+let session = localStorage.getItem('session');
 
 function request(path, options = {}) {
-  if (!HOSTED) return fetch(path, options);
+  const headers = { ...options.headers };
+  if (session) headers['x-session'] = session;
+  if (!HOSTED) return fetch(path, { ...options, headers });
   if (!server) return Promise.reject(new Error('Not connected. Open ⚙ Connection and enter your tunnel URL and key.'));
-  return fetch(server.url + path, {
-    ...options,
-    headers: { ...options.headers, authorization: `Bearer ${server.key}`, 'ngrok-skip-browser-warning': '1' },
-  });
+  headers.authorization = `Bearer ${server.key}`;
+  headers['ngrok-skip-browser-warning'] = '1';
+  return fetch(server.url + path, { ...options, headers });
 }
+
+// A request that expects JSON. An expired or missing login brings up the sign-in screen.
+async function api(url, options) {
+  const res = await request(url, options);
+  const data = await res.json().catch(() => ({}));
+  if (data.code === 'login') showLogin();
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+const jsonBody = (method, data) => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
 
 function setServer(url, key) {
   server = { url: url.trim().replace(/\/+$/, ''), key: key.trim() };
@@ -39,16 +51,32 @@ function readConnectLink() {
   }
 }
 
-// ---------- saved chats (kept in this browser) ----------
+// ---------- saved chats (kept in SQLite on your Mac) ----------
 let chats = [];
-try { chats = JSON.parse(localStorage.getItem('chats')) || []; } catch {}
 let current = null;      // the open chat, null while it is still empty
 let controller = null;   // set while a reply is streaming
 let models = [];
 
-const persist = () => {
-  try { localStorage.setItem('chats', JSON.stringify(chats.slice(0, 50))); } catch {}
-};
+// Saves and deletes run one after another, so a late save cannot bring back a deleted chat.
+let queue = Promise.resolve();
+const enqueue = (job) => (queue = queue.then(job).catch((err) => console.error('Could not save history:', err.message)));
+const save = (c) =>
+  enqueue(() => (c.deleted ? null : api(`/api/chats/${c.id}`, jsonBody('PUT', { title: c.title, messages: c.messages }))));
+
+async function loadChats() {
+  const fresh = (await api('/api/chats')).chats;
+  chats = fresh.map((c) => (current && c.id === current.id ? current : c));
+  if (current && !chats.includes(current)) chats.unshift(current);
+  renderSidebar();
+}
+
+// Chats saved in this browser before the database existed are moved over once.
+async function importOldChats() {
+  let old = [];
+  try { old = JSON.parse(localStorage.getItem('chats')) || []; } catch {}
+  for (const c of old) await api(`/api/chats/${c.id}`, jsonBody('PUT', { title: c.title, messages: c.messages }));
+  localStorage.removeItem('chats');
+}
 
 function renderSidebar() {
   $('chats').replaceChildren(
@@ -59,8 +87,9 @@ function renderSidebar() {
       const del = el('button', 'del', '✕');
       del.title = 'Delete chat';
       del.onclick = () => {
+        c.deleted = true;
         chats = chats.filter((x) => x !== c);
-        persist();
+        enqueue(() => api(`/api/chats/${c.id}`, { method: 'DELETE' }));
         if (c === current) openChat(null);
         else renderSidebar();
       };
@@ -70,17 +99,29 @@ function renderSidebar() {
   );
 }
 
-function openChat(c) {
+async function openChat(c) {
   controller?.abort();
   current = c;
   document.body.classList.remove('menu-open');
   list.replaceChildren();
-  if (!c) showWelcome();
-  else for (const m of c.messages) {
-    if (m.role === 'user') addUser(m.content);
-    else addAssistant(m).finish();
-  }
   renderSidebar();
+  if (!c) {
+    showWelcome();
+    return input.focus();
+  }
+  try {
+    await queue;
+    const { messages } = await api(`/api/chats/${c.id}`);
+    if (current !== c) return;
+    c.messages = messages;
+    list.replaceChildren();
+    for (const m of messages) {
+      if (m.role === 'user') addUser(m.content);
+      else addAssistant(m).finish();
+    }
+  } catch (err) {
+    list.append(el('div', 'error', err.message));
+  }
   chatEl.scrollTop = chatEl.scrollHeight;
   input.focus();
 }
@@ -293,15 +334,16 @@ async function remember(content) {
 async function submit(text) {
   const note = text.match(/^\/remember\s+([\s\S]+)/);
   if (note) return remember(note[1]);
-  if (controller || !modelSel.value) return;
+  if (controller || !modelSel.value || (current && !current.messages)) return;
   if (!current) {
-    current = { id: Date.now(), title: text.slice(0, 48), messages: [] };
+    current = { id: crypto.randomUUID(), title: text.slice(0, 48), messages: [] };
     chats.unshift(current);
   }
   const thisChat = current;
   thisChat.messages.push({ role: 'user', content: text });
   addUser(text);
   renderSidebar();
+  save(thisChat);
 
   const msg = { role: 'assistant', content: '', thinking: '', memories: [] };
   const ui = addAssistant(msg);
@@ -323,7 +365,11 @@ async function submit(text) {
         useMemory: memoryBox.checked,
       }),
     });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+    if (!res.ok) {
+      const problem = await res.json().catch(() => ({}));
+      if (problem.code === 'login') showLogin();
+      throw new Error(problem.error || res.statusText);
+    }
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -350,7 +396,7 @@ async function submit(text) {
   } finally {
     ui.finish();
     thisChat.messages.push(msg);
-    persist();
+    save(thisChat);
     if (controller === myController) {
       controller = null;
       setBusy(false);
@@ -389,13 +435,6 @@ $('menu').onclick = () => document.body.classList.toggle('menu-open');
 chatEl.onclick = () => document.body.classList.remove('menu-open');
 
 // ---------- memory ----------
-async function api(url, options) {
-  const res = await request(url, options);
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || res.statusText);
-  return data;
-}
-
 async function loadMemories() {
   try {
     const { memories } = await api('/api/memory');
@@ -457,6 +496,7 @@ function syncThinkToggle() {
 modelSel.onchange = () => { localStorage.setItem('model', modelSel.value); syncThinkToggle(); };
 
 async function checkStatus() {
+  if (!session) return;
   let s = null;
   try { s = await api('/api/status'); } catch {}
   $('status').className = 'status ' + (s?.ollama ? 'ok' : 'bad');
@@ -485,8 +525,63 @@ $('serverForm').onsubmit = (e) => {
   setServer($('serverUrl').value, $('serverKey').value);
   $('server').close();
   models = [];
-  checkStatus();
+  start();
 };
+
+// ---------- sign in ----------
+function showLogin() {
+  if (!$('login').hidden) return;
+  controller?.abort();
+  session = null;
+  localStorage.removeItem('session');
+  chats = [];
+  current = null;
+  list.replaceChildren();
+  $('chats').replaceChildren();
+  $('memList').replaceChildren();
+  $('memCount').textContent = '0';
+  $('memory').close();
+  $('login').hidden = false;
+  $('loginUser').focus();
+}
+
+async function start() {
+  if (!session) return showLogin();
+  checkStatus();
+  try {
+    await importOldChats();
+    await loadChats();
+  } catch (err) {
+    console.error('Could not load history:', err.message);
+  }
+}
+
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('loginError').hidden = true;
+  try {
+    const res = await request('/api/login', jsonBody('POST', { username: $('loginUser').value.trim(), password: $('loginPass').value }));
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    session = data.token;
+    localStorage.setItem('session', session);
+    $('loginForm').reset();
+    $('login').hidden = true;
+    openChat(null);
+    start();
+  } catch (err) {
+    $('loginError').textContent = err.message;
+    $('loginError').hidden = false;
+  }
+};
+$('logout').onclick = async () => {
+  await queue;
+  await request('/api/logout', { method: 'POST' }).catch(() => {});
+  showLogin();
+};
+$('loginConnection').hidden = !HOSTED;
+$('loginConnection').onclick = () => $('openServer').onclick();
+window.addEventListener('focus', () => { if (session && !controller) loadChats().catch(() => {}); });
 
 for (const box of [thinkBox, memoryBox]) {
   box.checked = localStorage.getItem(box.id) !== 'off';
@@ -495,6 +590,6 @@ for (const box of [thinkBox, memoryBox]) {
 
 readConnectLink();
 openChat(null);
-checkStatus();
+start();
 if (HOSTED && !server) $('openServer').onclick();
 setInterval(checkStatus, 5000);

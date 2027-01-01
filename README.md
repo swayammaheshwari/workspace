@@ -2,8 +2,18 @@
 
 # Local Chat
 
-A chat UI for Ollama with visible thinking and file-based memory. No dependencies, Node 22+.
+A chat UI for Ollama with visible thinking, file-based memory, a login and chat history in SQLite.
+No dependencies, Node 22.13+.
 The page is hosted on GitHub Pages; the model and the memory stay on your Mac.
+
+## First start
+
+Put your login in `.env`:
+
+    CHAT_USER=yourname
+    CHAT_PASSWORD=a-long-password
+
+Users and chat history are stored in `chat.db` (not committed). Passwords are stored hashed.
 
 ## Run on your Mac
 
@@ -27,11 +37,13 @@ set `NGROK_URL` in `.env` to a reserved ngrok domain.
 Say "remember that ..." in the chat, type `/remember ...`, or call the API:
 
     # on your Mac
-    curl http://localhost:3210/api/memory -H 'content-type: application/json' \
+    curl -u yourname:yourpassword http://localhost:3210/api/memory -H 'content-type: application/json' \
       -d '{"content": "I prefer TypeScript", "name": "language", "type": "user"}'
 
-    # from anywhere
-    curl https://YOUR-TUNNEL/api/memory -H "Authorization: Bearer $OLLAMA_API_KEY" \
+    # from anywhere: sign in once, then send the token along with the access key
+    curl https://YOUR-TUNNEL/api/login -H "Authorization: Bearer $OLLAMA_API_KEY" \
+      -H 'content-type: application/json' -d '{"username": "yourname", "password": "yourpassword"}'
+    curl https://YOUR-TUNNEL/api/memory -H "Authorization: Bearer $OLLAMA_API_KEY" -H "x-session: TOKEN" \
       -H 'content-type: application/json' -d '{"content": "I prefer TypeScript"}'
 
 Only `content` is required. `type` is `user`, `feedback`, `project` or `reference`.

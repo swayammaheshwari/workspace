@@ -15,6 +15,7 @@
     <div id="status" class="status"><span class="dot"></span><span id="statusText">Connecting…</span></div>
     <button id="tunnel" class="tunnel" type="button" title="Copy the link that connects the GitHub Pages site" hidden></button>
     <button id="openServer" class="tunnel" type="button" hidden>⚙ Connection</button>
+    <button id="logout" class="tunnel" type="button">⎋ Sign out</button>
   </aside>
 
   <div class="main">
@@ -50,6 +51,17 @@
       <button type="submit">Add memory</button>
     </form>
   </dialog>
+
+  <div id="login" hidden>
+    <form id="loginForm" class="stack">
+      <h2><span class="logo">◆</span> Local Chat</h2>
+      <input id="loginUser" placeholder="Username" autocomplete="username" autocapitalize="off" required>
+      <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password" required>
+      <div id="loginError" class="error" hidden></div>
+      <button type="submit">Sign in</button>
+      <button id="loginConnection" class="tunnel" type="button" hidden>⚙ Connection</button>
+    </form>
+  </div>
 
   <dialog id="server">
     <div class="dialog-head">

@@ -4,6 +4,6 @@
   "private": true,
   "description": "Chat UI for a local Ollama model, with memory and an ngrok tunnel",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=22" }
+  "scripts": { "start": "node --disable-warning=ExperimentalWarning server.js" },
+  "engines": { "node": ">=22.13" }
 }
